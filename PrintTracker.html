@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Print Tracker">
+<meta name="theme-color" content="#1F4E78">
+<title>Print Tracker — Astorion</title>
+<style>
+  :root {
+    --bg: #fafaf9;
+    --surface: #ffffff;
+    --surface-2: #f4f4f1;
+    --text: #1a1a1a;
+    --text-muted: #6b6b65;
+    --text-tertiary: #9a9a93;
+    --border: rgba(0,0,0,0.08);
+    --border-strong: rgba(0,0,0,0.16);
+    --brand: #1F4E78;
+    --info-bg: #E6F1FB; --info-text: #0C447C;
+    --red-bg: #FCEBEB; --red-text: #791F1F; --red-strong: #A32D2D;
+    --amber-bg: #FAEEDA; --amber-text: #854F0B;
+    --green-bg: #EAF3DE; --green-text: #27500A; --green-strong: #3B6D11;
+    --grey-bg: #F1EFE8; --grey-text: #5F5E5A;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1a1a1a; --surface: #232322; --surface-2: #2a2a28;
+      --text: #f0efe9; --text-muted: #a8a89f; --text-tertiary: #6b6b63;
+      --border: rgba(255,255,255,0.08); --border-strong: rgba(255,255,255,0.18);
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+    font-size: 14px; line-height: 1.5;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .topbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 18px;
+    padding-top: calc(14px + env(safe-area-inset-top));
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    position: sticky; top: 0; z-index: 10;
+  }
+  .topbar h1 { font-size: 16px; font-weight: 600; margin: 0; color: var(--brand); }
+  .topbar .sub { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+  .who-pick {
+    background: var(--surface-2); border: 1px solid var(--border); border-radius: 999px;
+    padding: 6px 12px; font-size: 12px; color: var(--text);
+  }
+  .sync {
+    display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-tertiary);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .dot.on { background: var(--green-strong); animation: pulse 2s infinite; }
+  .dot.off { background: var(--red-strong); }
+  .dot.sync { background: #BA7517; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+  .tabs {
+    display: flex; background: var(--surface); border-bottom: 1px solid var(--border);
+    overflow-x: auto; -webkit-overflow-scrolling: touch;
+    position: sticky; top: 56px; z-index: 9;
+  }
+  .tab {
+    background: transparent; border: none; padding: 14px 18px;
+    font-size: 14px; color: var(--text-muted); cursor: pointer;
+    border-bottom: 2px solid transparent; white-space: nowrap;
+    display: flex; align-items: center; gap: 6px;
+    font-family: inherit;
+  }
+  .tab.active { color: var(--text); border-bottom-color: var(--text); font-weight: 500; }
+  .tab .pill {
+    background: var(--red-bg); color: var(--red-text);
+    font-size: 10px; padding: 1px 7px; border-radius: 999px; font-weight: 600;
+  }
+
+  .container { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  .pane { display: none; }
+  .pane.active { display: block; animation: fadein 0.15s; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+
+  .metrics {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 8px; margin-bottom: 16px;
+  }
+  .metric {
+    background: var(--surface-2); border-radius: 10px; padding: 12px 14px;
+  }
+  .metric .lbl {
+    font-size: 11px; color: var(--text-muted); margin-bottom: 4px;
+    display: flex; align-items: center; gap: 4px;
+  }
+  .metric .val { font-size: 22px; font-weight: 600; }
+  .metric.stuck .val { color: var(--red-strong); }
+  .metric.urgent .val { color: var(--amber-text); }
+
+  .filters {
+    display: flex; gap: 6px; margin-bottom: 14px; overflow-x: auto;
+    -webkit-overflow-scrolling: touch; padding-bottom: 4px;
+  }
+  .filter {
+    font-size: 12.5px; padding: 6px 14px; border-radius: 999px;
+    border: 1px solid var(--border); background: transparent;
+    color: var(--text-muted); cursor: pointer; white-space: nowrap;
+    font-family: inherit;
+  }
+  .filter.active {
+    background: var(--surface); color: var(--text);
+    border-color: var(--border-strong); font-weight: 500;
+  }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px 16px; margin-bottom: 10px;
+  }
+  .card.stuck { border-color: #F09595; }
+
+  .job-head {
+    display: flex; justify-content: space-between; gap: 10px;
+    margin-bottom: 8px; align-items: flex-start;
+  }
+  .job-title { font-weight: 600; font-size: 15px; }
+  .job-id {
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    font-size: 11.5px; color: var(--text-muted); margin-top: 2px;
+  }
+  .job-meta { font-size: 12px; color: var(--text-muted); }
+
+  .badge {
+    font-size: 11px; padding: 3px 9px; border-radius: 999px;
+    font-weight: 600; white-space: nowrap; flex-shrink: 0;
+  }
+  .b-stuck { background: var(--red-bg); color: var(--red-text); }
+  .b-urgent { background: var(--amber-bg); color: var(--amber-text); }
+  .b-today { background: var(--amber-bg); color: var(--amber-text); opacity: 0.85; }
+  .b-track { background: var(--green-bg); color: var(--green-text); }
+  .b-done { background: var(--grey-bg); color: var(--grey-text); }
+
+  .progress {
+    height: 6px; background: var(--surface-2); border-radius: 999px;
+    overflow: hidden; margin: 8px 0 4px;
+  }
+  .progress-fill { height: 100%; background: var(--brand); transition: width 0.3s; }
+  .progress-fill.stuck { background: var(--red-strong); }
+  .progress-fill.done { background: var(--green-strong); }
+
+  .qty { font-size: 12px; color: var(--text-muted); }
+  .reason {
+    font-size: 12px; color: var(--red-text); margin-top: 8px;
+    padding: 7px 11px; background: var(--red-bg); border-radius: 8px;
+    display: flex; align-items: center; gap: 6px; font-weight: 500;
+  }
+
+  .grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 8px 16px; font-size: 13px; margin-top: 10px;
+  }
+  .grid > div { display: flex; flex-direction: column; }
+  .grid label {
+    font-size: 11px; color: var(--text-tertiary);
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .team {
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .avatar {
+    width: 22px; height: 22px; border-radius: 50%;
+    background: var(--info-bg); color: var(--info-text);
+    font-size: 10.5px; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+
+  .field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+  .field label {
+    font-size: 12.5px; color: var(--text-muted); font-weight: 500;
+  }
+  .field .req { color: var(--red-strong); }
+  input[type=text], input[type=number], input[type=date], select, textarea {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 11px 13px; font-size: 14.5px;
+    color: var(--text); width: 100%; font-family: inherit;
+    transition: border-color 0.15s;
+  }
+  input:focus, select:focus, textarea:focus {
+    outline: none; border-color: var(--brand);
+    box-shadow: 0 0 0 3px rgba(31, 78, 120, 0.1);
+  }
+  textarea { resize: vertical; min-height: 60px; }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  @media (max-width: 600px) {
+    .row-2, .row-3 { grid-template-columns: 1fr; }
+    .grid { grid-template-columns: 1fr; }
+  }
+
+  button.primary {
+    background: var(--brand); color: white; border: none;
+    border-radius: 8px; padding: 12px 20px; font-size: 14px;
+    font-weight: 500; cursor: pointer; font-family: inherit;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  button.primary:hover { opacity: 0.9; }
+  button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
+  button.secondary {
+    background: transparent; color: var(--text-muted); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px 20px; font-size: 14px;
+    cursor: pointer; font-family: inherit;
+  }
+
+  .actions { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+
+  .msg {
+    font-size: 13px; padding: 10px 14px; border-radius: 8px;
+    margin-bottom: 14px; display: none;
+  }
+  .msg.ok { background: var(--green-bg); color: var(--green-text); display: block; }
+  .msg.err { background: var(--red-bg); color: var(--red-text); display: block; }
+  .msg.info { background: var(--info-bg); color: var(--info-text); display: block; }
+
+  .conditional { display: none; }
+  .conditional.show { display: block; }
+
+  .info-box {
+    background: var(--surface-2); padding: 12px 14px;
+    border-radius: 8px; font-size: 13px; margin-top: 8px;
+  }
+
+  .empty {
+    text-align: center; padding: 40px 20px;
+    color: var(--text-tertiary); font-size: 13.5px;
+  }
+
+  details.history {
+    font-size: 12px; color: var(--text-muted);
+    margin-top: 10px; padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+  details.history summary { cursor: pointer; user-select: none; }
+  .h-item { padding: 4px 0; }
+
+  .toolbar {
+    display: flex; gap: 10px; align-items: center; margin-bottom: 14px;
+  }
+  .search { flex: 1; min-width: 0; }
+
+  .setup-screen {
+    max-width: 540px; margin: 40px auto; padding: 0 20px;
+  }
+  .setup-screen h2 {
+    font-size: 20px; font-weight: 600; margin: 0 0 8px; color: var(--brand);
+  }
+  .setup-screen p { color: var(--text-muted); font-size: 13.5px; line-height: 1.6; }
+  .setup-screen ol { padding-left: 20px; line-height: 1.8; font-size: 13.5px; }
+  .setup-screen ol li { margin-bottom: 6px; }
+  .setup-screen code {
+    font-family: ui-monospace, "SF Mono", Consolas, monospace;
+    font-size: 12px; background: var(--surface-2);
+    padding: 2px 6px; border-radius: 4px;
+  }
+  .setup-screen .field { margin-top: 16px; }
+  .err-box {
+    background: var(--red-bg); color: var(--red-text);
+    padding: 10px 14px; border-radius: 8px;
+    font-size: 13px; margin-top: 10px;
+  }
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: var(--text); color: var(--bg);
+    padding: 10px 18px; border-radius: 999px;
+    font-size: 13px; opacity: 0; transition: opacity 0.2s;
+    z-index: 100; pointer-events: none;
+  }
+  .toast.show { opacity: 0.95; }
+
+  .icon-row { display: flex; align-items: center; gap: 8px; }
+</style>
+</head>
+<body>
+
+<div id="setup-screen" class="setup-screen" style="display: none;">
+  <h2>One-time setup</h2>
+  <p>This app stores all jobs in your Google Sheet. Follow these steps once, then this screen will never appear again on this device.</p>
+  <ol>
+    <li>Open the <strong>Setup Guide</strong> document and complete steps 1–4 (Google Sheet + Apps Script setup)</li>
+    <li>In Apps Script, click <strong>Deploy → New deployment</strong> → Type: <strong>Web app</strong></li>
+    <li>Set: Execute as <strong>Me</strong>, Access <strong>Anyone</strong>. Copy the resulting URL.</li>
+    <li>Paste the URL below and tap Connect.</li>
+  </ol>
+  <div class="field">
+    <label>Apps Script Web App URL</label>
+    <input type="text" id="setup-url" placeholder="https://script.google.com/macros/s/.../exec" />
+  </div>
+  <div class="actions">
+    <button class="primary" id="setup-connect">Connect</button>
+  </div>
+  <div id="setup-err" class="err-box" style="display: none;"></div>
+</div>
+
+<div id="app" style="display: none;">
+
+  <div class="topbar">
+    <div>
+      <h1>Print Tracker</h1>
+      <div class="sub">Astorion Technology &amp; Services</div>
+    </div>
+    <div style="display: flex; gap: 12px; align-items: center;">
+      <select id="who-am-i" class="who-pick" aria-label="Who's using this">
+        <option value="">Who's this?</option>
+        <option>Owner</option>
+        <option>Prakal</option>
+        <option>Deliv</option>
+        <option>Arpita</option>
+      </select>
+      <div class="sync"><span class="dot off" id="sync-dot"></span><span id="sync-text">offline</span></div>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab active" data-tab="dashboard" role="tab">
+      <i>📊</i> Dashboard <span class="pill" id="t-stuck-count" style="display: none;">0</span>
+    </button>
+    <button class="tab" data-tab="new" role="tab"><i>+</i> New job</button>
+    <button class="tab" data-tab="update" role="tab"><i>✎</i> Update</button>
+    <button class="tab" data-tab="all" role="tab"><i>≡</i> All jobs</button>
+  </div>
+
+  <div class="container">
+
+    <div class="pane active" id="pane-dashboard" role="tabpanel">
+      <div class="msg" id="msg-dashboard"></div>
+      <div class="metrics">
+        <div class="metric stuck">
+          <div class="lbl">⚠ Stuck</div>
+          <div class="val" id="m-stuck">—</div>
+        </div>
+        <div class="metric urgent">
+          <div class="lbl">🔥 Urgent</div>
+          <div class="val" id="m-urgent">—</div>
+        </div>
+        <div class="metric">
+          <div class="lbl">📅 Due today</div>
+          <div class="val" id="m-today">—</div>
+        </div>
+        <div class="metric">
+          <div class="lbl">✓ On track</div>
+          <div class="val" id="m-track">—</div>
+        </div>
+        <div class="metric">
+          <div class="lbl">📦 Delivered today</div>
+          <div class="val" id="m-done-today">—</div>
+        </div>
+      </div>
+
+      <div class="filters" id="dash-filters">
+        <button class="filter active" data-filter="active">Active <span style="opacity:.6" id="c-active">0</span></button>
+        <button class="filter" data-filter="stuck">Stuck <span style="opacity:.6" id="c-stuck">0</span></button>
+        <button class="filter" data-filter="urgent">Urgent <span style="opacity:.6" id="c-urgent">0</span></button>
+        <button class="filter" data-filter="today">Due today <span style="opacity:.6" id="c-today">0</span></button>
+        <button class="filter" data-filter="track">On track <span style="opacity:.6" id="c-track">0</span></button>
+        <button class="filter" data-filter="done">Delivered <span style="opacity:.6" id="c-done">0</span></button>
+      </div>
+
+      <div id="dash-jobs"><div class="empty">Loading jobs...</div></div>
+    </div>
+
+    <div class="pane" id="pane-new" role="tabpanel">
+      <div class="msg" id="msg-new"></div>
+      <div class="row-2">
+        <div class="field">
+          <label>Client name <span class="req">*</span></label>
+          <input type="text" id="f-client" placeholder="e.g., Reliance Trends" />
+        </div>
+        <div class="field">
+          <label>Expected delivery <span class="req">*</span></label>
+          <input type="date" id="f-delivery" />
+        </div>
+      </div>
+      <div class="row-2">
+        <div class="field">
+          <label>Media type <span class="req">*</span></label>
+          <input type="text" id="f-media" placeholder="e.g., Black Back 300 GSM" autocomplete="off" />
+        </div>
+        <div class="field">
+          <label>Size <span class="req">*</span></label>
+          <input type="text" id="f-size" placeholder="e.g., 20x10 ft" />
+        </div>
+      </div>
+      <div class="row-3">
+        <div class="field">
+          <label>Total quantity <span class="req">*</span></label>
+          <input type="number" id="f-qty" min="1" value="1" />
+        </div>
+        <div class="field">
+          <label>Assigned to <span class="req">*</span></label>
+          <select id="f-assigned">
+            <option value="">— select —</option>
+            <option>Prakal</option><option>Deliv</option><option>Arpita</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Print scheduled for <span class="req">*</span></label>
+          <input type="date" id="f-scheduled" />
+        </div>
+      </div>
+      <div class="field">
+        <label>Remarks</label>
+        <textarea id="f-remarks" rows="2" placeholder="Special instructions, urgency notes..."></textarea>
+      </div>
+      <div class="actions">
+        <button class="primary" id="btn-create">✓ Create job</button>
+        <button class="secondary" id="btn-clear-new">Clear form</button>
+      </div>
+    </div>
+
+    <div class="pane" id="pane-update" role="tabpanel">
+      <div class="msg" id="msg-update"></div>
+      <div class="field">
+        <label>Job <span class="req">*</span></label>
+        <select id="u-jobid"><option value="">— select active job —</option></select>
+      </div>
+      <div id="u-job-info"></div>
+      <div class="row-2">
+        <div class="field">
+          <label>What happened? <span class="req">*</span></label>
+          <select id="u-type">
+            <option value="">— select —</option>
+            <option>Started Printing</option>
+            <option>Partial Qty Done</option>
+            <option>Fully Done</option>
+            <option>Picked by Workshop</option>
+            <option>Cancelled</option>
+          </select>
+        </div>
+        <div class="field conditional" id="u-qty-wrap">
+          <label>Total qty printed so far <span class="req">*</span></label>
+          <input type="number" id="u-qty" min="0" placeholder="Cumulative, not just today's" />
+        </div>
+      </div>
+      <div class="field">
+        <label>Notes</label>
+        <textarea id="u-notes" rows="2" placeholder="Any issues — paper, ink, machine..."></textarea>
+      </div>
+      <div class="actions">
+        <button class="primary" id="btn-update">✓ Submit update</button>
+      </div>
+    </div>
+
+    <div class="pane" id="pane-all" role="tabpanel">
+      <div class="toolbar">
+        <input type="text" id="search-box" class="search" placeholder="Search by client, ID, media..." />
+        <button class="secondary" id="btn-export" style="padding: 11px 16px;">Export CSV</button>
+      </div>
+      <div id="all-jobs"><div class="empty">Loading...</div></div>
+    </div>
+
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const STORAGE_KEY_URL = 'astorion_pt_url';
+const STORAGE_KEY_WHO = 'astorion_pt_who';
+const STORAGE_KEY_CACHE = 'astorion_pt_cache';
+const EOD_HOUR = 19;
+const SYNC_INTERVAL = 30 * 1000;
+
+let state = {
+  apiUrl: null,
+  jobs: [],
+  loading: false,
+  whoAmI: '',
+  online: false,
+};
+
+function $(id) { return document.getElementById(id); }
+function escapeHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function parseDate(s) {
+  if (!s) return null;
+  const d = new Date(s);
+  return isNaN(d) ? null : d;
+}
+function fmtDate(d) {
+  if (!d) return '—';
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return d.getDate() + ' ' + months[d.getMonth()] + ' ' + String(d.getFullYear()).slice(2);
+}
+function fmtDateTime(d) {
+  if (!d) return '';
+  return fmtDate(d) + ' ' + String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+}
+function sameDay(a, b) {
+  return a && b && a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate();
+}
+function daysUntil(d, now) {
+  if (!d) return null;
+  const a = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const b = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  return Math.round((b - a) / 86400000);
+}
+function getInitials(name) {
+  if (!name) return '?';
+  const p = String(name).trim().split(/\s+/);
+  return (p[0][0] + (p[1] ? p[1][0] : '')).toUpperCase();
+}
+function showToast(msg, ms) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), ms || 2000);
+}
+function showMsg(id, text, type) {
+  const el = $(id);
+  el.textContent = text;
+  el.className = 'msg ' + type;
+  setTimeout(() => { el.style.display = 'none'; el.className = 'msg'; }, 4000);
+}
+function setSyncStatus(state) {
+  const dot = $('sync-dot');
+  const text = $('sync-text');
+  dot.className = 'dot ' + state;
+  text.textContent = state === 'on' ? 'live' : (state === 'sync' ? 'syncing...' : 'offline');
+}
+
+async function api(action, data) {
+  const url = state.apiUrl;
+  if (!url) throw new Error('API not configured');
+  setSyncStatus('sync');
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      mode: 'cors',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify({ action, data: data || {} }),
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error || 'Unknown error');
+    setSyncStatus('on');
+    state.online = true;
+    return json.data;
+  } catch (e) {
+    setSyncStatus('off');
+    state.online = false;
+    throw e;
+  }
+}
+
+function evaluateStuck(j) {
+  const now = new Date();
+  const reasons = [];
+  const status = j.status || '';
+  if (status === 'Handed to Workshop' || status === 'Cancelled') { j.stuckReason = ''; return; }
+
+  if ((status === 'In Progress' || status === 'Partially Done') && j.dateStarted) {
+    const days = (now - j.dateStarted) / 86400000;
+    if (days > 2) reasons.push('Printing in progress ' + Math.floor(days) + 'd');
+  }
+  if (status === 'Ready for Workshop' && j.dateReady) {
+    const hrs = (now - j.dateReady) / 3600000;
+    if (hrs > 48) reasons.push('Printed but lying ' + Math.floor(hrs / 24) + 'd');
+    else if (hrs > 24) reasons.push('Workshop pickup pending ' + Math.floor(hrs) + 'hrs');
+  }
+  if (j.scheduled && (j.qtyPending || 0) > 0) {
+    if (sameDay(j.scheduled, now) && now.getHours() >= EOD_HOUR) {
+      reasons.push('Scheduled today, pending after 7 PM');
+    }
+  }
+  if (status === 'Partially Done' && j.dateLastUpdate) {
+    const hrs = (now - j.dateLastUpdate) / 3600000;
+    if (hrs > 24) reasons.push('Partial print stalled ' + Math.floor(hrs) + 'hrs');
+  }
+  if (j.expDelivery && (j.qtyPending || 0) > 0) {
+    const eod = new Date(j.expDelivery); eod.setHours(23,59,59,999);
+    if (now > eod) {
+      const days = Math.floor((now - j.expDelivery) / 86400000);
+      reasons.push('Delivery overdue ' + days + 'd');
+    }
+  }
+  j.stuckReason = reasons.join(' · ');
+}
+
+function classify(j, now) {
+  if (j.status === 'Handed to Workshop' || j.status === 'Cancelled') return 'done';
+  if (j.stuckReason) return 'stuck';
+  if (j.expDelivery && (j.qtyPending || 0) > 0) {
+    const d = daysUntil(j.expDelivery, now);
+    if (d < 0) return 'stuck';
+    if (d <= 2) return 'urgent';
+  }
+  if (j.scheduled && sameDay(j.scheduled, now)) return 'today';
+  return 'track';
+}
+
+async function fetchJobs() {
+  try {
+    const list = await api('listJobs');
+    state.jobs = (list || []).map(j => {
+      ['dateApproved','expDelivery','scheduled','dateStarted','dateLastUpdate','dateCompleted','dateReady','datePicked'].forEach(k => {
+        if (j[k]) j[k] = new Date(j[k]);
+      });
+      j.history = j.history || [];
+      return j;
+    });
+    state.jobs.forEach(evaluateStuck);
+    try {
+      localStorage.setItem(STORAGE_KEY_CACHE, JSON.stringify({
+        savedAt: Date.now(),
+        jobs: state.jobs.map(j => {
+          const out = { ...j };
+          ['dateApproved','expDelivery','scheduled','dateStarted','dateLastUpdate','dateCompleted','dateReady','datePicked'].forEach(k => {
+            if (out[k] instanceof Date) out[k] = out[k].toISOString();
+          });
+          return out;
+        }),
+      }));
+    } catch (e) {}
+    render();
+  } catch (e) {
+    const cache = localStorage.getItem(STORAGE_KEY_CACHE);
+    if (cache && state.jobs.length === 0) {
+      try {
+        const parsed = JSON.parse(cache);
+        state.jobs = (parsed.jobs || []).map(j => {
+          ['dateApproved','expDelivery','scheduled','dateStarted','dateLastUpdate','dateCompleted','dateReady','datePicked'].forEach(k => {
+            if (j[k]) j[k] = new Date(j[k]);
+          });
+          return j;
+        });
+        state.jobs.forEach(evaluateStuck);
+        render();
+        showToast('Showing cached jobs (offline)');
+      } catch (err) {}
+    } else {
+      showMsg('msg-dashboard', 'Could not connect: ' + e.message, 'err');
+    }
+  }
+}
+
+function render() {
+  const now = new Date();
+  state.jobs.forEach(evaluateStuck);
+
+  const counts = { active: 0, stuck: 0, urgent: 0, today: 0, track: 0, done: 0 };
+  state.jobs.forEach(j => {
+    j._cat = classify(j, now);
+    counts[j._cat] = (counts[j._cat] || 0) + 1;
+    if (j._cat !== 'done') counts.active++;
+  });
+
+  let deliveredToday = 0;
+  state.jobs.forEach(j => {
+    if (j._cat === 'done' && j.datePicked && sameDay(j.datePicked, now)) deliveredToday++;
+  });
+
+  $('m-stuck').textContent = counts.stuck;
+  $('m-urgent').textContent = counts.urgent;
+  $('m-today').textContent = counts.today;
+  $('m-track').textContent = counts.track;
+  $('m-done-today').textContent = deliveredToday;
+  $('c-active').textContent = counts.active;
+  $('c-stuck').textContent = counts.stuck;
+  $('c-urgent').textContent = counts.urgent;
+  $('c-today').textContent = counts.today;
+  $('c-track').textContent = counts.track;
+  $('c-done').textContent = counts.done;
+
+  const tabPill = $('t-stuck-count');
+  if (counts.stuck > 0) { tabPill.style.display = 'inline'; tabPill.textContent = counts.stuck; }
+  else tabPill.style.display = 'none';
+
+  renderDashboardJobs();
+  renderAllJobs();
+  renderUpdateDropdown();
+}
+
+let currentFilter = 'active';
+function renderDashboardJobs() {
+  const container = $('dash-jobs');
+  let filtered = currentFilter === 'active'
+    ? state.jobs.filter(j => j._cat !== 'done')
+    : state.jobs.filter(j => j._cat === currentFilter);
+  const order = { stuck: 0, urgent: 1, today: 2, track: 3, done: 4 };
+  filtered.sort((a, b) => (order[a._cat] - order[b._cat]) || ((b.expDelivery || 0) - (a.expDelivery || 0)));
+  if (filtered.length === 0) {
+    container.innerHTML = '<div class="empty">No jobs in this view.</div>';
+    return;
+  }
+  container.innerHTML = filtered.map(jobCard).join('');
+}
+
+function jobCard(j) {
+  const total = j.totalQty || 0;
+  const printed = j.qtyPrinted || 0;
+  const pct = total > 0 ? Math.round(printed / total * 100) : 0;
+  const fillCls = j._cat === 'stuck' ? 'stuck' : (j._cat === 'done' ? 'done' : '');
+  const badgeMap = {
+    stuck: '<span class="badge b-stuck">Stuck</span>',
+    urgent: '<span class="badge b-urgent">Urgent</span>',
+    today: '<span class="badge b-today">Due today</span>',
+    track: '<span class="badge b-track">On track</span>',
+    done: j.status === 'Cancelled' ? '<span class="badge b-done">Cancelled</span>' : '<span class="badge b-done">Delivered</span>',
+  };
+  const reason = j.stuckReason ? '<div class="reason">⚠ ' + escapeHtml(j.stuckReason) + '</div>' : '';
+  const now = new Date();
+  let delivNote = '';
+  if (j.expDelivery) {
+    const d = daysUntil(j.expDelivery, now);
+    if (d < 0) delivNote = '<span style="color:var(--red-strong);">overdue ' + (-d) + 'd</span>';
+    else if (d === 0) delivNote = '<span style="color:var(--amber-text);">today</span>';
+    else if (d === 1) delivNote = '<span style="color:var(--amber-text);">tomorrow</span>';
+    else delivNote = 'in ' + d + 'd';
+  }
+  let history = '';
+  if (j.history && j.history.length) {
+    const items = j.history.slice(-5).reverse().map(h =>
+      '<div class="h-item">' + fmtDateTime(new Date(h.at)) + ' · <strong>' + escapeHtml(h.by) + '</strong> → ' + escapeHtml(h.type) + (h.notes ? ' · ' + escapeHtml(h.notes) : '') + '</div>'
+    ).join('');
+    history = '<details class="history"><summary>' + j.history.length + ' update' + (j.history.length > 1 ? 's' : '') + '</summary>' + items + '</details>';
+  }
+  return '<div class="card ' + (j._cat === 'stuck' ? 'stuck' : '') + '">'
+    + '<div class="job-head">'
+      + '<div style="min-width:0; flex:1;">'
+        + '<div class="job-title">' + escapeHtml(j.client) + '</div>'
+        + '<div class="job-id">' + escapeHtml(j.jobId) + ' · ' + escapeHtml(j.media) + ' · ' + escapeHtml(j.size) + '</div>'
+      + '</div>'
+      + badgeMap[j._cat]
+    + '</div>'
+    + '<div class="progress"><div class="progress-fill ' + fillCls + '" style="width:' + pct + '%"></div></div>'
+    + '<div class="qty">' + printed + ' of ' + total + ' printed · ' + escapeHtml(j.status || 'Pending') + '</div>'
+    + reason
+    + '<div class="grid">'
+      + '<div><label>Assigned</label><span class="team"><span class="avatar">' + getInitials(j.assigned) + '</span>' + escapeHtml(j.assigned || '—') + '</span></div>'
+      + '<div><label>Delivery</label><span>' + fmtDate(j.expDelivery) + ' · ' + delivNote + '</span></div>'
+      + '<div><label>Scheduled print</label><span>' + fmtDate(j.scheduled) + '</span></div>'
+      + '<div><label>Approved</label><span>' + fmtDate(j.dateApproved) + '</span></div>'
+    + '</div>'
+    + history
+  + '</div>';
+}
+
+function renderAllJobs() {
+  const q = ($('search-box').value || '').toLowerCase().trim();
+  const filtered = state.jobs.filter(j => {
+    if (!q) return true;
+    return [j.jobId, j.client, j.media, j.size, j.assigned, j.status].some(v => String(v || '').toLowerCase().includes(q));
+  });
+  if (filtered.length === 0) {
+    $('all-jobs').innerHTML = '<div class="empty">' + (q ? 'No jobs match.' : 'No jobs yet.') + '</div>';
+    return;
+  }
+  filtered.sort((a, b) => new Date(b.dateApproved) - new Date(a.dateApproved));
+  $('all-jobs').innerHTML = filtered.map(jobCard).join('');
+}
+
+function renderUpdateDropdown() {
+  const sel = $('u-jobid');
+  const cur = sel.value;
+  const open = state.jobs.filter(j => j.status !== 'Handed to Workshop' && j.status !== 'Cancelled');
+  open.sort((a, b) => new Date(b.dateApproved) - new Date(a.dateApproved));
+  sel.innerHTML = '<option value="">— select active job —</option>' + open.map(j =>
+    '<option value="' + escapeHtml(j.jobId) + '">' + escapeHtml(j.jobId) + ' · ' + escapeHtml(j.client) + ' (' + escapeHtml(j.status || 'Pending') + ')</option>'
+  ).join('');
+  if (cur && open.find(j => j.jobId === cur)) sel.value = cur;
+  showSelectedJobInfo();
+}
+
+function showSelectedJobInfo() {
+  const id = $('u-jobid').value;
+  const j = state.jobs.find(x => x.jobId === id);
+  const box = $('u-job-info');
+  if (!j) { box.innerHTML = ''; return; }
+  box.innerHTML = '<div class="info-box">'
+    + '<div style="margin-bottom: 4px;"><strong>' + escapeHtml(j.client) + '</strong> · ' + escapeHtml(j.media) + ' · ' + escapeHtml(j.size) + '</div>'
+    + '<div style="color: var(--text-muted);">'
+    + 'Status: ' + escapeHtml(j.status || 'Pending') + ' · '
+    + 'Printed ' + (j.qtyPrinted || 0) + ' of ' + (j.totalQty || 0) + ' · '
+    + 'Delivery: ' + fmtDate(j.expDelivery)
+    + '</div>'
+  + '</div>';
+}
+
+function setActiveTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('active', p.id === 'pane-' + name));
+}
+document.querySelectorAll('.tab').forEach(btn => {
+  btn.addEventListener('click', () => setActiveTab(btn.dataset.tab));
+});
+document.querySelectorAll('#dash-filters .filter').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#dash-filters .filter').forEach(f => f.classList.remove('active'));
+    btn.classList.add('active');
+    currentFilter = btn.dataset.filter;
+    renderDashboardJobs();
+  });
+});
+
+$('btn-create').addEventListener('click', async () => {
+  const client = $('f-client').value.trim();
+  const delivery = $('f-delivery').value;
+  const media = $('f-media').value.trim();
+  const size = $('f-size').value.trim();
+  const qty = parseInt($('f-qty').value);
+  const assigned = $('f-assigned').value;
+  const sched = $('f-scheduled').value;
+  const remarks = $('f-remarks').value.trim();
+  if (!client || !delivery || !media || !size || !qty || qty < 1 || !assigned || !sched) {
+    showMsg('msg-new', 'Please fill all required fields.', 'err');
+    return;
+  }
+  const btn = $('btn-create');
+  btn.disabled = true; btn.textContent = 'Saving...';
+  try {
+    const job = {
+      client, media, size,
+      totalQty: qty,
+      assigned,
+      scheduled: sched,
+      expDelivery: delivery,
+      remarks,
+      createdBy: state.whoAmI || 'Unknown',
+    };
+    const result = await api('createJob', job);
+    showMsg('msg-new', 'Created ' + result.jobId, 'ok');
+    showToast('Job ' + result.jobId + ' created');
+    ['f-client','f-delivery','f-media','f-size','f-assigned','f-scheduled','f-remarks'].forEach(id => $(id).value = '');
+    $('f-qty').value = '1';
+    await fetchJobs();
+    setActiveTab('dashboard');
+  } catch (e) {
+    showMsg('msg-new', 'Save failed: ' + e.message, 'err');
+  } finally {
+    btn.disabled = false; btn.innerHTML = '✓ Create job';
+  }
+});
+$('btn-clear-new').addEventListener('click', () => {
+  ['f-client','f-delivery','f-media','f-size','f-assigned','f-scheduled','f-remarks'].forEach(id => $(id).value = '');
+  $('f-qty').value = '1';
+});
+
+$('u-type').addEventListener('change', () => {
+  const v = $('u-type').value;
+  const needsQty = (v === 'Partial Qty Done' || v === 'Fully Done');
+  $('u-qty-wrap').classList.toggle('show', needsQty);
+  if (v === 'Fully Done') {
+    const id = $('u-jobid').value;
+    const j = state.jobs.find(x => x.jobId === id);
+    if (j) $('u-qty').value = j.totalQty;
+  }
+});
+$('u-jobid').addEventListener('change', showSelectedJobInfo);
+
+$('btn-update').addEventListener('click', async () => {
+  const id = $('u-jobid').value;
+  const type = $('u-type').value;
+  const by = state.whoAmI;
+  const notes = $('u-notes').value.trim();
+  const qtyStr = $('u-qty').value;
+  if (!id || !type) {
+    showMsg('msg-update', 'Please select job and update type.', 'err');
+    return;
+  }
+  if (!by) {
+    showMsg('msg-update', 'Set "Who\'s this?" at the top first.', 'err');
+    return;
+  }
+  if ((type === 'Partial Qty Done' || type === 'Fully Done') && !qtyStr) {
+    showMsg('msg-update', 'Enter total qty printed so far.', 'err');
+    return;
+  }
+  const j = state.jobs.find(x => x.jobId === id);
+  if (j && (type === 'Partial Qty Done')) {
+    const q = parseInt(qtyStr);
+    if (q < 0 || q > j.totalQty) {
+      showMsg('msg-update', 'Qty must be 0 to ' + j.totalQty, 'err');
+      return;
+    }
+  }
+  const btn = $('btn-update');
+  btn.disabled = true; btn.textContent = 'Saving...';
+  try {
+    await api('updateJob', { jobId: id, type, by, notes, qtyPrinted: qtyStr ? parseInt(qtyStr) : null });
+    showMsg('msg-update', 'Update saved for ' + id, 'ok');
+    showToast('Update saved');
+    $('u-type').value = ''; $('u-notes').value = ''; $('u-qty').value = '';
+    $('u-qty-wrap').classList.remove('show');
+    await fetchJobs();
+    setActiveTab('dashboard');
+  } catch (e) {
+    showMsg('msg-update', 'Save failed: ' + e.message, 'err');
+  } finally {
+    btn.disabled = false; btn.innerHTML = '✓ Submit update';
+  }
+});
+
+$('search-box').addEventListener('input', renderAllJobs);
+
+$('btn-export').addEventListener('click', () => {
+  const headers = ['Job ID','Client','Approved','Expected Delivery','Media','Size','Total Qty','Qty Printed','Qty Pending','Assigned','Scheduled','Status','Stuck Reason','Remarks'];
+  const rows = state.jobs.map(j => [
+    j.jobId, j.client,
+    j.dateApproved ? j.dateApproved.toISOString().slice(0,10) : '',
+    j.expDelivery ? j.expDelivery.toISOString().slice(0,10) : '',
+    j.media, j.size, j.totalQty, j.qtyPrinted || 0, j.qtyPending || 0,
+    j.assigned, j.scheduled ? j.scheduled.toISOString().slice(0,10) : '',
+    j.status, j.stuckReason || '', (j.remarks || '').replace(/\n/g, ' '),
+  ]);
+  const csv = [headers, ...rows].map(r => r.map(v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'astorion_print_jobs_' + todayStr() + '.csv';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 100);
+});
+
+$('who-am-i').addEventListener('change', e => {
+  state.whoAmI = e.target.value;
+  if (state.whoAmI) localStorage.setItem(STORAGE_KEY_WHO, state.whoAmI);
+});
+
+$('setup-connect').addEventListener('click', async () => {
+  const url = $('setup-url').value.trim();
+  $('setup-err').style.display = 'none';
+  if (!url || !url.startsWith('https://script.google.com/')) {
+    $('setup-err').style.display = 'block';
+    $('setup-err').textContent = 'URL should start with https://script.google.com/';
+    return;
+  }
+  state.apiUrl = url;
+  try {
+    await api('ping');
+    localStorage.setItem(STORAGE_KEY_URL, url);
+    $('setup-screen').style.display = 'none';
+    $('app').style.display = 'block';
+    initAppShell();
+  } catch (e) {
+    $('setup-err').style.display = 'block';
+    $('setup-err').textContent = 'Could not connect: ' + e.message + '. Check the URL and that the Apps Script is deployed with "Anyone" access.';
+    state.apiUrl = null;
+  }
+});
+
+function initAppShell() {
+  state.whoAmI = localStorage.getItem(STORAGE_KEY_WHO) || '';
+  if (state.whoAmI) $('who-am-i').value = state.whoAmI;
+  fetchJobs();
+  setInterval(fetchJobs, SYNC_INTERVAL);
+  setInterval(() => { state.jobs.forEach(evaluateStuck); render(); }, 60 * 1000);
+}
+
+(function init() {
+  const savedUrl = localStorage.getItem(STORAGE_KEY_URL);
+  if (savedUrl) {
+    state.apiUrl = savedUrl;
+    $('app').style.display = 'block';
+    initAppShell();
+  } else {
+    $('setup-screen').style.display = 'block';
+  }
+})();
+</script>
+
+</body>
+</html>
